@@ -34,7 +34,7 @@ jobs:
             dpkg-deb -I "$deb"
             dpkg-deb -c "$deb"
             test "$(dpkg-deb -f "$deb" Package)" = "vn.tiendung.carplay"
-            test "$(dpkg-deb -f "$deb" Version)" = "0.5.0"
+            test "$(dpkg-deb -f "$deb" Version)" = "$(awk '/^Version:/{print $2}' control)"
             dpkg-deb -c "$deb" | grep -F 'TIENDUNGCARPLAY.app/TIENDUNGCARPLAY'
           done
           (cd packages && shasum -a 256 *.deb > SHA256SUMS)
