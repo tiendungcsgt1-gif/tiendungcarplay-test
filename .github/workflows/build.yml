@@ -1,0 +1,88 @@
+name: Build Rootless DEB
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-latest
+    env:
+      THEOS: ${{ github.workspace }}/../theos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: unzip -o TIENDUNGCARPLAY_v0.5_source.zip
+      - name: Validate project metadata
+        run: python3 Tests/validate_project.py
+      - name: Install Theos and tools
+        run: |
+          brew install ldid make xz dpkg
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+      - name: Build package
+        run: |
+          set -o pipefail
+          gmake clean
+          gmake package FINALPACKAGE=1 messages=yes 2>&1 | tee build.log
+      - name: Verify DEB metadata and contents
+        run: |
+          set -euo pipefail
+          for deb in packages/*.deb; do
+            dpkg-deb -I "$deb"
+            dpkg-deb -c "$deb"
+            test "$(dpkg-deb -f "$deb" Package)" = "vn.tiendung.carplay"
+            test "$(dpkg-deb -f "$deb" Version)" = "0.5.0"
+            dpkg-deb -c "$deb" | grep -F 'TIENDUNGCARPLAY.app/TIENDUNGCARPLAY'
+          done
+          (cd packages && shasum -a 256 *.deb > SHA256SUMS)
+      - name: Upload DEB and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: TIENDUNGCARPLAY-v0.5-rootless
+          path: |
+            packages/*.deb
+            packages/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+      - name: Create Sileo repository
+        run: |
+          set -euo pipefail
+          mkdir site
+          cp packages/*.deb site/
+          cd site
+          dpkg-scanpackages -m . /dev/null > Packages
+          gzip -9 -n -k Packages
+          {
+            printf 'Origin: TienDung\nLabel: TienDung\nSuite: stable\nCodename: ios\n'
+            printf 'Architectures: iphoneos-arm64\nComponents: main\nDescription: TIENDUNGCARPLAY\n'
+            echo 'SHA256:'
+            for f in Packages Packages.gz; do
+              printf ' %s %s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$(wc -c < "$f" | tr -d ' ')" "$f"
+            done
+          } > Release
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publish:
+    needs: package
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
