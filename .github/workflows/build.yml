@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip source
-        run: unzip -o TIENDUNGCARPLAY_v0.5_source.zip
+        run: unzip -o TIENDUNGCARPLAY_v0.6_source.zip
       - name: Validate project metadata
         run: python3 Tests/validate_project.py
       - name: Install Theos and tools
@@ -36,12 +36,14 @@ jobs:
             test "$(dpkg-deb -f "$deb" Package)" = "vn.tiendung.carplay"
             test "$(dpkg-deb -f "$deb" Version)" = "$(awk '/^Version:/{print $2}' control)"
             dpkg-deb -c "$deb" | grep -F 'TIENDUNGCARPLAY.app/TIENDUNGCARPLAY'
+            dpkg-deb -c "$deb" | grep -F 'TIENDUNGCARPLAYTweak.dylib'
+            dpkg-deb -c "$deb" | grep -F 'TIENDUNGCARPLAYTweak.plist'
           done
           (cd packages && shasum -a 256 *.deb > SHA256SUMS)
       - name: Upload DEB and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: TIENDUNGCARPLAY-v0.5-rootless
+          name: TIENDUNGCARPLAY-v0.6-rootless
           path: |
             packages/*.deb
             packages/SHA256SUMS
