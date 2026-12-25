@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip source
-        run: unzip -o TIENDUNGCARPLAY_v0.6_source.zip
+        run: unzip -o TIENDUNGCARPLAY_v0.7_source.zip
       - name: Validate project metadata
         run: python3 Tests/validate_project.py
       - name: Install Theos and tools
@@ -43,7 +43,7 @@ jobs:
       - name: Upload DEB and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: TIENDUNGCARPLAY-v0.6-rootless
+          name: TIENDUNGCARPLAY-v0.7-rootless
           path: |
             packages/*.deb
             packages/SHA256SUMS
